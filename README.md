@@ -1,60 +1,92 @@
-# CreativeFlow AI
+# CreativeFlow AI 🎨
 
-**CreativeFlow AI** is a LangGraph-orchestrated text-to-image studio. Users answer a creative questionnaire, a Prompt Engineer Agent converts the answers into a structured creative brief and Stable Diffusion prompts, the graph pauses for human review, users can iteratively refine the prompts, and a generation node calls Hugging Face Diffusers.
+**An agentic text-to-image studio that turns a user's creative brief into optimized Stable Diffusion prompts and generated images.**
+
+CreativeFlow AI guides users through a short questionnaire instead of requiring them to write a detailed image-generation prompt. A Groq-powered Prompt Engineer creates a structured creative brief and positive/negative prompts. LangGraph manages the workflow, pauses for human review, supports iterative prompt refinement, and runs image generation through Hugging Face Diffusers.
+
+> **Project status:** MVP / portfolio project. The application uses a pretrained diffusion model; it does not train Stable Diffusion from scratch.
+
+## Demo
+
+Add your own screenshots to `assets/demo/` using the filenames below. These image paths are placeholders until you add the screenshots.
+
+| Questionnaire | Prompt review and refinement |
+|---|---|
+| ![Creative questionnaire](assets/demo/questionnaire.png) | ![Prompt review](assets/demo/prompt-review.png) |
+
+**Generated image gallery**
+
+![Generated image gallery](assets/demo/generated-gallery.png)
 
 ## Features
 
-- Questionnaire-driven creative brief (no need to write a long prompt).
-- Groq-powered prompt creation with JSON-schema structured output.
-- Editable positive and negative prompts before image generation.
-- Natural-language prompt refinement with required feedback validation.
-- LangGraph `StateGraph` orchestration with explicit validation, prompt-generation, human-review, refinement, and image-generation nodes.
-- Human-in-the-loop pause/resume using LangGraph `interrupt()` and `Command(resume=...)`.
-- Conditional routing: refinement loops back to human review; approval continues to image generation.
-- Stable Diffusion generation through Hugging Face Diffusers.
-- Image gallery and downloadable PNGs.
-- Reproducibility metadata: model ID, prompt, negative prompt, seed, dimensions, steps, and guidance scale.
+- **Questionnaire-driven input:** collect the image purpose, subject, key details, visual style, setting, mood, color palette, composition, aspect ratio, and things to avoid.
+- **LLM prompt engineering:** use Groq structured output to produce a creative brief, positive prompt, and negative prompt.
+- **Human review:** let the user inspect and edit the prompts before generation.
+- **Conversational refinement:** accept a natural-language change request and revise the prompts while preserving requirements that were not changed.
+- **LangGraph orchestration:** manage shared workflow state, human-in-the-loop pause/resume, and conditional routing.
+- **Text-to-image generation:** generate images using a pretrained Stable Diffusion-compatible model through Hugging Face Diffusers.
+- **Generation metadata:** save the model ID, prompts, seed, dimensions, inference steps, and guidance scale with the generated files.
 
-## Architecture
+## Workflow architecture
 
 ```mermaid
 flowchart TD
-    A[Gradio questionnaire] --> B[LangGraph: validate brief]
-    B --> C[Prompt generation node: Groq LLM]
-    C --> D[Human review interrupt]
-    D -->|User requests changes| E[Prompt refinement node]
+    A[Gradio questionnaire] --> B[Validate brief node]
+    B --> C[Create prompts node - Groq LLM]
+    C --> D[Human review - LangGraph interrupt]
+    D -->|User requests changes| E[Refine prompts node]
     E --> D
-    D -->|User approves| F[Image generation node: Diffusers]
-    F --> G[Gallery + PNGs + metadata]
-``` 
+    D -->|User approves| F[Image generation node - Diffusers]
+    F --> G[Image gallery and metadata]
+```
 
-Gradio collects inputs and displays results; it does not decide workflow transitions. LangGraph owns the workflow state, human-review pause/resume, refinement loop, and image-generation step.
+Gradio is the user interface. **LangGraph owns the workflow state and transitions**: it validates the brief, creates prompts, pauses for review, routes refinement requests back to the review step, and continues to image generation after approval.
 
-## 1. Run in Google Colab
+## Tech stack
 
-1. Open a new Google Colab notebook.
-2. Select **Runtime > Change runtime type > GPU**.
-3. Upload this project folder or clone your GitHub repository.
-4. Install dependencies:
+- Python
+- Gradio — user interface
+- LangGraph — stateful workflow, conditional routing, and human-in-the-loop
+- Groq API — LLM-powered prompt creation and refinement
+- Hugging Face Diffusers — text-to-image inference
+- PyTorch — model execution
+- pytest — unit and workflow tests
+
+## Run in Google Colab
+
+A CUDA-enabled GPU runtime is required by the current image-generation implementation.
+
+1. Open a new notebook in [Google Colab](https://colab.research.google.com/).
+2. Select **Runtime → Change runtime type → GPU**.
+3. Clone the repository and move into its directory:
+
+   ```python
+   !git clone https://github.com/SARAOMAR1/creativeflow-ai.git
+   %cd /content/creativeflow-ai
+   ```
+
+4. Install the project dependencies:
 
    ```python
    %pip install -r requirements.txt
    ```
 
-5. Add a Groq API key to Colab Secrets. In the left sidebar, open **Secrets** (key icon), add a secret named `GROQ_API_KEY`, and enable notebook access for it.
-6. Load the secret without printing it:
+5. In the Colab left sidebar, open **Secrets** (key icon), add a secret named `GROQ_API_KEY`, paste your Groq API key, and enable notebook access.
+6. Load the key without printing it:
 
    ```python
-   from google.colab import userdata
    import os
+   from google.colab import userdata
+
    os.environ["GROQ_API_KEY"] = userdata.get("GROQ_API_KEY")
+   os.environ["GRADIO_SHARE"] = "true"
    ```
 
-7. Keep the `MODEL_ID` that already works in your notebook, or set it before launch:
+7. Keep the model ID that you have verified in your environment. To use the repository default explicitly:
 
    ```python
    os.environ["MODEL_ID"] = "stable-diffusion-v1-5/stable-diffusion-v1-5"
-   os.environ["GRADIO_SHARE"] = "true"
    ```
 
 8. Launch the app:
@@ -63,73 +95,92 @@ Gradio collects inputs and displays results; it does not decide workflow transit
    %run app.py
    ```
 
-The first run downloads model weights, so it can take time and requires sufficient disk space and GPU memory. Later runs in the same runtime can reuse cached weights and the in-memory pipeline. LangGraph uses an `InMemorySaver` checkpointer for this demo; sessions are lost when the Python process restarts.
+The first run downloads the model weights and may take time. It also requires sufficient disk space and GPU memory. The optional `GRADIO_SHARE=true` setting creates a temporary public share link; anyone with that link may be able to access the running demo. Do not use it for private inputs.
 
-## 2. Run locally
+## Run locally
 
-A CUDA-compatible GPU is recommended. Install a PyTorch build that matches your CUDA environment using the official PyTorch installation selector, then:
+A CUDA-compatible GPU is required by the current image-generation implementation. Install a PyTorch build that matches your CUDA environment using the [official PyTorch installation selector](https://pytorch.org/get-started/locally/).
 
-```bash
-python -m venv .venv
-# Windows PowerShell:
-.venv\Scripts\Activate.ps1
-# macOS/Linux:
-# source .venv/bin/activate
+1. Create and activate a virtual environment:
 
-pip install -r requirements.txt
-```
+   ```powershell
+   python -m venv .venv
+   .venv\Scripts\Activate.ps1
+   ```
 
-Copy `.env.example` to `.env`, add your Groq key, and set `MODEL_ID` to the checkpoint you intend to use. Then run:
+   On macOS/Linux, activate it with:
 
-```bash
-python app.py
-```
+   ```bash
+   source .venv/bin/activate
+   ```
 
-Open the local Gradio URL printed in the terminal.
+2. Install dependencies:
+
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+3. Copy `.env.example` to `.env` and add your own Groq API key. Do not commit `.env`.
+4. Set `MODEL_ID` to a model checkpoint supported by Diffusers and available to your environment.
+5. Start the application:
+
+   ```bash
+   python app.py
+   ```
+
+6. Open the local Gradio URL printed in the terminal.
 
 ## Configuration
 
-| Variable | Purpose | Default |
+| Environment variable | Purpose | Default |
 |---|---|---|
-| `GROQ_API_KEY` | API key for prompt generation/refinement | Required |
-| `GROQ_MODEL` | Groq LLM model ID | `openai/gpt-oss-20b` |
-| `MODEL_ID` | Hugging Face Diffusers model ID | SD 1.5 |
-| `GRADIO_SHARE` | Create a temporary public Gradio link | `false` |
-| `OUTPUT_DIR` | Where images and metadata are saved | `outputs` |
-| `LOW_VRAM_MODE` | Enable CPU offloading to reduce GPU memory use | `false` |
+| `GROQ_API_KEY` | API key for prompt creation and refinement | Required |
+| `GROQ_MODEL` | Groq chat model ID | `openai/gpt-oss-20b` |
+| `MODEL_ID` | Hugging Face Diffusers model ID | `stable-diffusion-v1-5/stable-diffusion-v1-5` |
+| `GRADIO_SHARE` | Create a temporary public Gradio share URL | `false` |
+| `OUTPUT_DIR` | Directory for generated images and metadata | `outputs` |
+| `LOW_VRAM_MODE` | Enable model CPU offloading to reduce VRAM use | `false` |
 
-## Important notes
+## Run tests
 
-- The app uses a pretrained model; it does not train Stable Diffusion.
-- The default model and image dimensions are a baseline. Keep the model already working in your Colab notebook if you have one.
-- If using SDXL, use a suitable GPU and adjust image dimensions/memory settings accordingly.
-- `LOW_VRAM_MODE=true` enables Accelerate CPU offloading to reduce peak VRAM usage, usually at the cost of slower inference.
-- Attention slicing is intentionally not enabled by default. PyTorch 2+ uses scaled dot-product attention (SDPA) by default, and Diffusers warns that combining SDPA with attention slicing can cause substantial slowdowns.
-- For a small GPU, begin with one image per generation and lower dimensions before enabling CPU offload.
-- Model licenses and acceptable-use terms apply. Review the model card/license before using generated images commercially.
-- Never commit `.env`, API keys, generated private images, or downloaded model weights.
-- The demo uses LangGraph `InMemorySaver`, which is suitable for interactive Colab sessions but is not durable across process restarts. Use a SQLite or PostgreSQL checkpointer for a deployed multi-session application.
-- A GitHub repository stores source code; it does not keep a Colab GPU session running. A temporary Gradio share URL also stops when the runtime/session ends.
-
-## Run validation tests
+Run from the repository root:
 
 ```bash
-pytest -q
+python -m pytest -q
 ```
+
+The tests cover refinement input validation, workflow routing, and the LangGraph workflow. A skipped integration test should be reviewed in the test output; do not interpret a skipped test as a pass.
+
+## Important notes and limitations
+
+- The project uses a **pretrained** Stable Diffusion-compatible model; it does not train or fine-tune the diffusion model.
+- Image generation currently requires CUDA. Start with fewer images and lower dimensions if GPU memory is limited.
+- `LOW_VRAM_MODE=true` enables model CPU offloading. This can reduce peak GPU memory use, but it may slow down inference.
+- Attention slicing is not enabled by default because PyTorch 2+ can use memory-efficient scaled dot-product attention (SDPA); enabling both may slow inference.
+- The current LangGraph demo uses `InMemorySaver`. Workflow checkpoints are held in memory and are not durable across application restarts. A SQLite or PostgreSQL checkpointer would be a future improvement for persistent sessions.
+- The Gradio share URL is temporary and stops when the runtime ends. Publishing the source code on GitHub does not host the application or keep a Colab GPU session running.
+- Review the model card and license for the checkpoint you choose, especially before commercial use.
+- Never commit API keys, `.env`, private generated images, or downloaded model weights.
 
 ## Future improvements
 
-- Adaptive questions based on the selected image purpose.
+- Adaptive follow-up questions based on the selected image purpose.
 - Reference-image generation and inpainting.
 - Brand kits and consistent campaign generation.
-- Visual Critic node with CLIP-based prompt/image alignment evaluation and human preference tests.
-- Durable SQLite/PostgreSQL checkpointing for sessions that must survive server restarts.
+- A Visual Critic node with CLIP-based prompt/image alignment evaluation and human preference tests.
+- Durable SQLite/PostgreSQL checkpointing for sessions that must survive process restarts.
+- Deployment to a persistent GPU-backed hosting environment.
 
 ## References
 
-- [Hugging Face Diffusers](https://huggingface.co/docs/diffusers)
-- [Groq API documentation](https://console.groq.com/docs)
-- [Gradio documentation](https://www.gradio.app/docs)
+- [LangGraph documentation](https://docs.langchain.com/oss/python/langgraph/overview)
 - [LangGraph interrupts and human-in-the-loop](https://docs.langchain.com/oss/python/langgraph/interrupts)
 - [LangGraph persistence and checkpointers](https://docs.langchain.com/oss/python/langgraph/persistence)
-- [Stable Diffusion v1.5 model card](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5)
+- [Groq API documentation](https://console.groq.com/docs)
+- [Hugging Face Diffusers documentation](https://huggingface.co/docs/diffusers)
+- [Gradio documentation](https://www.gradio.app/docs)
+- [PyTorch installation guide](https://pytorch.org/get-started/locally/)
+
+---
+
+Built as an AI engineering portfolio project.
