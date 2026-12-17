@@ -1,0 +1,40 @@
+
+# Secrets
+.env
+.env.*
+
+# Keep the safe example configuration
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual environments
+.venv/
+venv/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Generated outputs
+outputs/
+generated_images/
+gradio_cached_examples/
+
+# Model checkpoints
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.bin
+
+# Logs
+*.log
+
+# Git
+.git/
+
+# Gradio local files
+.gradio/

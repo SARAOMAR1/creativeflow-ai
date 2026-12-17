@@ -1,0 +1,15 @@
+CREATIVEFLOW AI — LANGGRAPH EDITION
+
+1. Extract this ZIP and read README.md.
+2. In Google Colab, select Runtime > Change runtime type > GPU.
+3. Upload the project folder or clone your GitHub repository.
+4. Install dependencies: %pip install -r requirements.txt
+5. Add GROQ_API_KEY through Colab Secrets and enable notebook access.
+6. Load the secret into os.environ (see README.md).
+7. Keep your existing working MODEL_ID or configure it before launch.
+8. Set GRADIO_SHARE=true if you need a temporary public demo link.
+9. Run: %run app.py
+10. Test: questionnaire -> LangGraph prompt node -> human review -> refine loop or approve -> image-generation node.
+11. Before GitHub upload, verify that .env, API keys, outputs, and model weights are excluded.
+
+LangGraph uses InMemorySaver for this demo. Its state is lost when the app process restarts.

@@ -1,0 +1,12 @@
+diffusers>=0.30.0
+transformers>=4.41.0
+accelerate>=0.30.0
+safetensors>=0.4.3
+gradio>=5.0.0
+langgraph>=1.0.0,<2.0.0
+groq>=0.13.0
+python-dotenv>=1.0.1
+Pillow>=10.0.0
+
+# Optional: run the small validation test suite
+pytest>=8.0.0
